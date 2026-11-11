@@ -26,9 +26,10 @@ class CombatBrain:
         return self.ram_rc(track)
 
     def ram_rc(self, track: TrackState) -> RcVector:
-        """見えている相手へ、前後は常にプロファイル最大速度。"""
+        """見えている相手へ、前後は常にプロファイル最大速度。上下ズレ cy にも素早く高さを合わせる。"""
         speed = self.pursuit.max_speed
         yaw = clamp_int(int(round(track.cx * speed)), -speed, speed)
         strafe = clamp_int(int(round(track.cx * speed * 0.5)), -speed, speed)
-        up_down = clamp_int(int(round(-track.cy * speed * 0.35)), -60, 60)
+        # cy < 0 は画面上方に相手がいる → 上昇 (up_down > 0)
+        up_down = clamp_int(int(round(-track.cy * speed * 0.75)), -60, 60)
         return RcVector(strafe, speed, up_down, yaw)

@@ -116,8 +116,10 @@ class AutoBattleSession:
         dt = 1.0 / self.config.loop_hz
         started = time.monotonic()
         airborne_at = started
+        lost_since = started
         saw_frame = False
         search_dir = 1
+        last_ky = 0.0
 
         try:
             while True:
@@ -172,8 +174,11 @@ class AutoBattleSession:
                 if frame is not None:
                     saw_frame = True
                     track = pipeline.process_frame(frame)
-                    if track.visible and abs(track.cx) >= 0.05:
-                        search_dir = -1 if track.cx < 0 else 1
+                    if track.visible:
+                        lost_since = time.monotonic()
+                        last_ky = track.cy
+                        if abs(track.cx) >= 0.05:
+                            search_dir = -1 if track.cx < 0 else 1
                 else:
                     track = pipeline.tracker.predict()
                     track.visible = False
@@ -189,12 +194,20 @@ class AutoBattleSession:
                 if braking_rc is not None:
                     tactical = braking_rc
                 elif not track.visible:
+                    # 見失ってから少し経ったら、最後に見た上下方向を基点に 50〜120cm を上下スイープ探索する
+                    lost_elapsed = time.monotonic() - lost_since
+                    scan_center = 95.0 if last_ky < -0.15 else (70.0 if last_ky > 0.15 else 85.0)
+                    hs.scan_target_cm(lost_elapsed, center_cm=scan_center)
                     tactical = RcVector(0, 0, 0, search_yaw)
                 if decision.block_translation or decision.kind in ("hover", "yaw_hold"):
                     tactical = RcVector(0, 0, tactical.up_down, tactical.yaw if decision.kind == "yaw_hold" else 0)
 
                 current_height_cm = self.drone.get_height_cm()
-                mixed = mixer.mix(tactical, current_height_cm)
+                mixed = mixer.mix(
+                    tactical,
+                    current_height_cm,
+                    direct_vertical=bool(track.visible and decision.kind == "fly"),
+                )
                 smoothed = smoother.snap(mixed) if braking_rc is not None else smoother.smooth(mixed)
                 budgeted = apply_motion_budget(
                     prev_rc,
@@ -249,7 +262,7 @@ class AutoBattleSession:
         if detection is not None and getattr(detection, "bbox", None):
             x, y, bw, bh = detection.bbox
             cv2.rectangle(shown, (x, y), (x + bw, y + bh), (0, 255, 0), 2)
-        label = f"vis={int(track.visible)} cx={track.cx:+.2f} fb={rc.forward_backward} yaw={rc.yaw}"
+        label = f"vis={int(track.visible)} cx={track.cx:+.2f} cy={track.cy:+.2f} fb={rc.forward_backward} ud={rc.up_down}"
         cv2.putText(shown, label, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
         return shown
 

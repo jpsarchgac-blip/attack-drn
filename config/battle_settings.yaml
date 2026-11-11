@@ -1,0 +1,27 @@
+competition:
+  max_speed: 100
+  max_vertical_speed: 60
+  max_yaw_rate: 100
+  arena_width_m: 2.4
+  arena_depth_m: 1.8
+  takeoff_height_cm: 80
+  takeoff_height_tolerance_cm: 15
+  min_battery_percent: 20
+  height_band_min_cm: 30
+  height_band_max_cm: 150
+  max_attitude_deg: 25
+  sensor_stale_s: 0.5
+  motion_budget:
+    command_accel_max_mps2: 2.0
+    min_segment_m: 0.05
+battle:
+  profile: competition
+  auto_enable_vision: true
+  marker: green
+  use_marker_presets: true
+rc_smooth:
+  inertia: 0.35
+  max_step: 15
+height_stabilizer:
+  kp: 0.4
+  target_cm: 80

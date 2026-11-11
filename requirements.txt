@@ -1,0 +1,6 @@
+djitellopy==2.5.0
+opencv-python
+numpy
+PyYAML
+av
+pillow

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tello-edu"
+version = "1.0.0"
+description = "Tello EDU battle automation with drokatu v2-inspired flight guards"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "djitellopy==2.5.0",
+    "opencv-python",
+    "numpy",
+    "PyYAML",
+    "av",
+    "pillow",
+]
+
+[project.scripts]
+tello-edu = "tello_edu.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["tello_edu*"]
+
+[tool.setuptools.package-data]
+tello_edu = ["py.typed"]

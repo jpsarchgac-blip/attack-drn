@@ -42,6 +42,8 @@ class AutoBattleConfig:
     marker: str = "green"
     preview: bool = False
     stop_event: threading.Event | None = None
+    fast_search_window_s: float = 1.0
+    precision_search_yaw_ratio: float = 0.65
 
 
 @dataclass
@@ -184,7 +186,8 @@ class AutoBattleSession:
                     track.visible = False
 
                 tactical = brain.tactical_rc(player.position, track)
-                search_yaw = search_dir * self.profile.max_speed
+                lost_elapsed = time.monotonic() - lost_since
+                search_yaw = self._search_yaw_command(search_dir, lost_elapsed)
                 braking_rc = pitch_brake.step(
                     visible=track.visible,
                     last_sent_rc=prev_rc,
@@ -195,7 +198,6 @@ class AutoBattleSession:
                     tactical = braking_rc
                 elif not track.visible:
                     # 見失ってから少し経ったら、最後に見た上下方向を基点に 50〜120cm を上下スイープ探索する
-                    lost_elapsed = time.monotonic() - lost_since
                     scan_center = 95.0 if last_ky < -0.15 else (70.0 if last_ky > 0.15 else 85.0)
                     hs.scan_target_cm(lost_elapsed, center_cm=scan_center)
                     tactical = RcVector(0, 0, 0, search_yaw)
@@ -271,6 +273,14 @@ class AutoBattleSession:
 
         cv2.imshow("tello-battle", shown)
         cv2.waitKey(1)
+
+    def _search_yaw_command(self, search_dir: int, lost_elapsed_s: float) -> int:
+        """2段階スピード索敵: 見失った直後は最高速で振り向き、以降はカメラブレを抑えた精密スキャンにする。"""
+        sign = -1 if search_dir < 0 else 1
+        if lost_elapsed_s <= self.config.fast_search_window_s:
+            return sign * int(self.profile.max_speed)
+        precision_speed = max(35, int(round(self.profile.max_speed * self.config.precision_search_yaw_ratio)))
+        return sign * precision_speed
 
     def _during_climb(self, decision: GuardDecision, elapsed_s: float) -> GuardDecision:
         """離陸直後は高度 0 や未更新で即着陸しない。バッテリー低下はそのまま着陸する。"""

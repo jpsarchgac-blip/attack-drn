@@ -81,6 +81,22 @@ class CombatAutoTests(unittest.TestCase):
         self.assertLess(fbs[5], 0)
         self.assertEqual(fbs[-1], 0)
 
+    def test_two_stage_search_switches_from_fast_turn_to_precision_scan(self):
+        root = Path(__file__).resolve().parents[1]
+        settings = load_settings(root / "config" / "battle_settings.yaml")
+        drone = EduDrone(simulate=True)
+        session = AutoBattleSession(
+            drone=drone,
+            settings=settings,
+            profile=profile_from_settings(settings),
+            config=AutoBattleConfig(fast_search_window_s=1.0, precision_search_yaw_ratio=0.65),
+        )
+        # 見失い直後 (0.3秒) は最高速 100、1.0秒経過後 (1.5秒) は精密スキャン 65
+        self.assertEqual(session._search_yaw_command(1, 0.3), 100)
+        self.assertEqual(session._search_yaw_command(-1, 0.3), -100)
+        self.assertEqual(session._search_yaw_command(1, 1.5), 65)
+        self.assertEqual(session._search_yaw_command(-1, 1.5), -65)
+
     def test_auto_battle_camera_ram(self):
         import numpy as np
 
